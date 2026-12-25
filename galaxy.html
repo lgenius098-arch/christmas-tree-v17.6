@@ -1479,6 +1479,22 @@ body.gesture-active .sound-toggle {
 
 #btn-sound,#btn-music-next,#btn-tree-share,#btn-tree-share-manage,.brand-mark{display:none!important}
 .credit{position:fixed;bottom:max(5px,env(safe-area-inset-bottom));right:10px;font:10px system-ui;color:#d6c4fa99;z-index:4;text-decoration:none}
+#snapdock{position:fixed;bottom:max(23px,calc(env(safe-area-inset-bottom) + 18px));left:50%;transform:translateX(-50%);z-index:6;display:flex;gap:8px;white-space:nowrap}
+#snapdock button,#snapview button{font:13px system-ui;border-radius:28px;background:#241534db;color:#ffefff;border:1px solid #e7cafa66;cursor:pointer;padding:10px 15px;backdrop-filter:blur(9px)}
+#snapdock [hidden],#snaptree[hidden],#snapview:not([open]),#hint,#btn-support-qr{display:none!important}
+#snapdock span{position:absolute;bottom:120%;left:50%;transform:translateX(-50%);color:white;font:12px system-ui;background:#180e30eb;border-radius:20px}
+#snapdock span:not(:empty){padding:7px 12px}
+#snaptree{position:fixed;inset:0;pointer-events:none;z-index:2;--l:min(66vh,96vw)}
+#snaptree button{position:absolute;left:calc(50% + var(--l)*var(--x));top:calc(51% + var(--l)*(var(--y) - .5));width:clamp(27px,calc(var(--l)*var(--z)),110px);aspect-ratio:1/1.19;transform:translate(-50%,-50%) rotate(var(--r));cursor:zoom-in;pointer-events:auto;box-shadow:0 1px 15px #c788ff99;background:#fff7ff;border:none;padding:0;animation:floatcard 4s ease-in-out infinite}
+#snaptree button:hover{z-index:2;scale:1.13}
+#snaptree img{position:absolute;left:6%;top:5%;width:88%;aspect-ratio:1;object-fit:cover;pointer-events:none}
+@keyframes floatcard{50%{translate:0 -4px}}
+#snapview{position:fixed;margin:auto;inset:0;background:#1b0f2c;color:white;padding:12px;border:1px solid #efdeff55;border-radius:18px;max-width:94vw}
+#snapview::backdrop{background:#030011cf;backdrop-filter:blur(6px)}
+#snapview img{display:block;max-height:68dvh;max-width:85vw;margin:auto;object-fit:contain}
+#snapview footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px}
+#snapview button{padding:9px 12px}#snapview button:disabled{opacity:.4}#snapview .x{position:absolute;right:12px;top:12px;font-size:20px}
+.credit{font-size:9px!important;bottom:2px!important}
 </style></head>
 <body class="intro-pending">
   <canvas id="scene" aria-label="3D 星河粒子圣诞树交互画布" tabindex="0"></canvas>
@@ -1628,7 +1644,7 @@ body.gesture-active .sound-toggle {
       </div>
       <p id="photo-modal-status" class="photo-modal-tip hidden" role="status"></p>
       <div id="photo-grid" class="photo-grid"></div>
-      <p class="photo-modal-tip">张掌或切换「星云散开」查看照片。捏住可放大，松手放回。也可以点击照片打开，再点击画布返回。</p>
+      <p class="photo-modal-tip">照片仅保存在本机浏览器。张掌或切换「星云散开」查看照片。捏住可放大，松手放回。也可以点击照片打开，再点击画布返回。</p>
     </div>
   </div>
 
@@ -8495,6 +8511,7 @@ async function start() {
     onOpeningPlaybackChange: syncPlayback,
   });
 
+  installAlbum(controls);
   landscape = setupMobileLandscape(
     document.getElementById('btn-landscape'),
     document.getElementById('btn-toolbar-landscape'),
@@ -8509,9 +8526,78 @@ async function start() {
   });
 }
 
+function installAlbum(app){
+ const db=app?.photoStore||new PhotoStore(),items=app?app.experience.photoWall.items:[]
+ const panel=document.createElement('div')
+ panel.id='snapdock'
+ panel.innerHTML='<button type="button">＋ 添加照片</button><button type="button" hidden>相册</button><input hidden type="file" multiple accept="image/*"><span role="status"></span>'
+ const [add,view]=panel.querySelectorAll('button'),input=panel.querySelector('input'),msg=panel.querySelector('span')
+ const layer=document.createElement('div'),dialog=document.createElement('dialog')
+ layer.id='snaptree';dialog.id='snapview'
+ dialog.innerHTML='<button aria-label="关闭" class="x">×</button><img alt="照片预览"><footer><button>上一张</button><small></small><button>下一张</button><button>删除</button></footer>'
+ document.body.append(layer,panel,dialog)
+ const [close,prev,next,del]=dialog.querySelectorAll('button'),photo=dialog.querySelector('img')
+ let idx=0,stamp='',timer
+ function notify(t){msg.textContent=t;clearTimeout(timer);timer=setTimeout(()=>msg.textContent='',4500)}
+ function show(i){
+ if(!items.length){dialog.close();return}
+ idx=(i+items.length)%items.length
+ photo.src=items[idx].dataUrl
+ dialog.querySelector('small').textContent=(idx+1)+' / '+items.length
+ prev.disabled=next.disabled=items.length<2
+ if(!dialog.open)dialog.showModal()
+ }
+ close.onclick=()=>dialog.close();dialog.onclick=e=>{if(e.target===dialog||e.target===photo)dialog.close()}
+ prev.onclick=()=>show(idx-1);next.onclick=()=>show(idx+1)
+ dialog.onkeydown=e=>{e.stopPropagation();if(e.key==='ArrowRight')show(idx+1);if(e.key==='ArrowLeft')show(idx-1)}
+ del.onclick=async()=>{
+ let id=items[idx]?.id;if(!id||!confirm('从本机圣诞树相册中删除这张照片？'))return
+ await db.remove(id)
+ if(app){app.experience.photoWall.removePhoto(id);app.refreshPhotoUI()}else items.splice(idx,1)
+ sync();show(idx)
+ }
+ function sync(){
+ view.hidden=!items.length;view.textContent='相册 · '+items.length
+ let key=items.map(o=>o.id).join(',')
+ if(stamp===key)return
+ stamp=key;layer.replaceChildren()
+ items.forEach((item,i)=>{
+ let b=document.createElement('button'),im=new Image()
+ im.src=item.dataUrl;im.alt='放大第 '+(i+1)+' 张照片';b.append(im);b.onclick=()=>show(i)
+ let n=items.length,rows=Math.ceil(n/2),row=Math.floor(i/2),u=rows===1?.53:.29+.62*row/(rows-1)
+ b.style.cssText='--x:'+((i%2?1:-1)*(n===1?0:.025+.247*u))+';--y:'+(u+(i%2?.035:0))+';--r:'+((i%2?1:-1)*(4+i%5))+'deg;--z:'+Math.min(.125,.8/(rows+1))+';animation-delay:-'+i*.8+'s'
+ layer.append(b)
+ })
+ }
+ view.onclick=()=>show(0)
+ add.onclick=()=>{if(items.length>=25)return notify('相册已满，请先在相册中删除照片');input.click()}
+ input.onchange=async()=>{
+ let files=Array.from(input.files);input.value='';if(!files.length)return
+ add.disabled=true;let count=0
+ for(let file of files){
+ if(items.length>=25)break
+ add.textContent='导入中…'
+ try{
+ let data=await mod13.normalizeImageFile(file)
+ let item={id:'photo-'+Date.now()+'-'+Math.random().toString(36).slice(2),...data}
+ await db.add(item)
+ if(app){app.experience.photoWall.addPhoto(item);app.experience.photoWall.setVisible(true);app.refreshPhotoUI()}else items.push(item)
+ count++;sync()
+ }catch{}
+ }
+ add.disabled=false;add.textContent='＋ 添加照片'
+ notify(count===files.length?'已添加 '+count+' 张 · 仅本机可见':items.length>=25?'最多可添加 25 张':'部分图片无法读取，请试试 JPG 或 PNG')
+ }
+ if(!app){add.disabled=true;db.init().then(()=>db.getAll()).then(list=>{items.push(...list);sync()}).finally(()=>add.disabled=false)}
+ else{
+ const update=app.refreshPhotoUI.bind(app);app.refreshPhotoUI=()=>{update();sync()}
+ const check=()=>{layer.hidden=app.experience.mode!=='TREE'||app.experience.photoFireworks.playing||!app.experience.introCompleted;requestAnimationFrame(check)}
+ check();sync()
+ }
+}
 function softScene(){
 const cv=document.createElement('canvas'),c=cv.getContext('2d'),credit=document.querySelector('.credit')
-document.body.replaceChildren(cv,credit);document.body.className=''
+document.body.replaceChildren(cv,credit);document.body.className='';installAlbum(null)
 cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;touch-action:none;background:radial-gradient(ellipse at 50% 63%,#231044,#0a0520 48%,#02010a)'
 let w,h,L,x,y,spin=0,drag=null,trail=[],clock=performance.now(),R=Math.random,S=Math.sin,C=Math.cos
 function size(){w=innerWidth;h=innerHeight;L=Math.min(h*.66,w*.96);x=w/2;y=h*.519-L/2;let d=Math.min(devicePixelRatio,2);cv.width=w*d;cv.height=h*d;c.scale(d,d)}
