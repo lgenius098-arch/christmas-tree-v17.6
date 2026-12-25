@@ -1,0 +1,119 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>星雪圣诞树</title>
+<style>body{margin:0;background:radial-gradient(ellipse at 50% 60%,#180935,#03051a 50%,#01010a 90%);color:#ffeaca;text-align:center;overflow:hidden}canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}header,footer{position:absolute;width:100%;pointer-events:none}header{top:5%;font:italic min(7vh,11vw) Georgia,serif;text-shadow:0 0 24px #ffbf6877}small,footer{display:block;font:12px sans-serif;letter-spacing:4px;margin-top:1.5vh}footer{bottom:4%;color:#b9dadb;letter-spacing:2px}header{top:auto;bottom:9%;left:5%;width:auto;text-align:left;color:#ffedff;font:italic min(6vw,8vh) 'Edwardian Script ITC','Brush Script MT','Times New Roman',serif;line-height:.87;text-shadow:0 0 15px #dc91ff;transform:rotate(-6deg)}header span{display:block;margin-left:1em}footer{bottom:4%;font-size:11px;color:#e1c2fe}nav{position:absolute;bottom:5%;right:4%;display:flex;gap:8px}button{font:12px system-ui;border-radius:30px;padding:10px 16px;background:#240d4166;border:1px solid #ebd5ff66;color:#ffedff;cursor:pointer}button:hover{background:#7743aa77}dialog{padding:12px 12px 26px;transform:rotate(-3deg);background:#fff8ff;border:none;box-shadow:0 0 60px #aa6cff66;cursor:pointer}dialog::backdrop{background:#090118aa;backdrop-filter:blur(7px)}dialog img{display:block;max-width:75vw;max-height:68vh}dialog p{margin:16px 0 0;color:#59356e;font:italic 20px Georgia}
+@media(max-aspect-ratio: 1/1){header{top:6%;bottom:auto;width:100%;left:0;text-align:center;font-size:min(10vw,5.6vh);transform:none}header span{display:inline;margin:0}nav{bottom:8%;right:0;width:100%;justify-content:center}footer{bottom:3%}}
+</style>
+<canvas id="sky"></canvas><header>Merry <span>Christmas</span></header><footer>轻点施法　✧　长按绘制星轨</footer>
+<nav><button id="add">＋ 添加照片</button><button id="mode" hidden>展开相册</button></nav>
+<input id="files" type="file" multiple accept="image/*" hidden>
+<dialog id="viewer" aria-label="照片预览，点击关闭"><img id="photo"><p>Merry Christmas ✧</p></dialog>
+<script>
+let c=sky.getContext('2d'),w,h,L,R=Math.random,S=Math.sin,C=Math.cos,start=-10
+onresize=()=>{w=innerWidth;h=innerHeight;L=Math.min(h*.695,w*.98);let d=Math.min(devicePixelRatio,2);sky.width=w*d;sky.height=h*d;sky.style.width=w+'px';sky.style.height=h+'px';c.scale(d,d)};onresize()
+let dots=['#ae60ff','#6521cb','#eabaff','#ff82db','#fff5dc'].map(col=>{let b=document.createElement('canvas');b.width=b.height=64;let a=b.getContext('2d'),g=a.createRadialGradient(32,32,0,32,32,32);[col,col,col+'55',col+'15',col+'00'].forEach((v,i)=>g.addColorStop([0,.13,.22,.53,1][i],v));a.fillStyle=g;a.fillRect(0,0,64,64);return b})
+function dot(x,y,r,k,a){c.globalAlpha=Math.min(1,a);c.drawImage(dots[k],x-r,y-r,2*r,2*r)}
+const tau=Math.PI*2,galaxy=document.createElement('canvas'),g=galaxy.getContext('2d')
+function cosmos(){
+ galaxy.width=w*1.4;galaxy.height=h*1.5
+ g.globalCompositeOperation='lighter'
+ for(let i=0;i<23500;i++){
+ let x=R()*1.4,u=x-.7,v=.75-u*.76+.082*S(8*u),d=(R()+R()+R()-1.5),y=v+d*(.12+.08*C(u*14))+.018*S(x*44)
+ if(i<1200){
+ let r=(.02+R()*.14)*Math.min(w,h),a=g.createRadialGradient(x*w,y*h,0,x*w,y*h,r)
+ a.addColorStop(0,i%3?'#373daf':'#952dbd');a.addColorStop(1,'transparent')
+ g.fillStyle=a;g.globalAlpha=.064;g.fillRect(x*w-r,y*h-r,r*2,r*2)
+ }else{
+ if(i%4==0)y=R()*1.5
+ let r=R()**5*1.4+.42;g.globalAlpha=R()*.68;g.fillStyle=i%5?'#a6cfff':'#ffddba';g.fillRect(x*w,y*h,r,r)
+ if(i%133==0)g.drawImage(dots[4],x*w-5,y*h-5,10,10)
+ }}
+}
+cosmos();addEventListener('resize',cosmos)
+let tree=Array.from({length:28900},(_,i)=>{
+ let gold=i<1800,u=Math.sqrt(R()),a=gold?u*31+R()*.09:R()*tau
+ let r=(.017+.344*u)*(gold?1.015:(.74+.26*((u*8)%1))*(.35+.65*Math.sqrt(R())))
+ return [u,a,r,gold?(i%4?2:4):i<1940?3:i<2250?4:i<7800?0:1,R(),R()*tau]
+})
+let snow=tree.slice(0,410).map(()=>[R(),R(),R()])
+let path=[],held=false,now=()=>performance.now()/1000
+sky.onpointerdown=e=>{let item=hits.slice().reverse().find(o=>Math.abs(o.x-e.clientX)<o.w*.55&&Math.abs(o.y-e.clientY)<o.w*.68);if(item){photo.src=item.im.src;viewer.showModal();return}sky.setPointerCapture(e.pointerId);held=true;path=[[e.clientX,e.clientY]]}
+sky.onpointermove=e=>{if(held){path.push([e.clientX,e.clientY]);if(path.length>300)path.shift()}}
+sky.onpointerup=sky.onpointercancel=()=>{held=false;start=now()}
+function spell(t,X,Y){
+ let dt=held?0:t-start
+ if(!path.length||dt>3.2)return
+ let [x,y]=path.at(-1),s=Math.min(1,L/450)
+ c.save();c.translate(x,y);c.rotate(t*1.4);c.strokeStyle='#efcfff';c.globalAlpha=.85*Math.max(0,1-dt);c.lineWidth=1
+ for(let r of [39,48]){c.beginPath();c.arc(0,0,r*s,0,tau);c.stroke()}
+ for(let i=0;i<12;i++){c.rotate(tau/12);c.beginPath();c.moveTo(0,-39*s);c.lineTo(34*s,19.5*s);c.stroke();dot(0,-48*s,7,2,Math.max(0,1-dt))}
+ c.restore()
+ for(let i=0;i<750;i++){
+ let q=i/750,[a,b]=path[Math.floor(q*path.length)],p=Math.max(0,Math.min(1,(dt-q*.59)/2.05)),k=Math.min(1,p*4),r=(1-p)*L*.53,angle=p*17+q*.52
+ let xx=a*(1-k)+k*(X+r*C(angle)),yy=b*(1-k)+k*(Y+L*(1-p)+r*.19*S(angle)),j=(i%17)*s
+ dot(xx+j*C(i*31+t*3),yy+j*S(i*43+t*3),i%9?4:10,i%3?2:4,.62*(1-p**9))
+ }
+ dot(x,y,42,2,Math.max(0,1-dt*2))
+}
+let photos=[],hits=[],expanded=false,blend=0
+add.onclick=()=>files.click()
+viewer.onclick=()=>viewer.close()
+files.onchange=async()=>{
+ for(let file of files.files){
+ let im=new Image();im.src=URL.createObjectURL(file)
+ try{await im.decode();photos.push(im)}catch{URL.revokeObjectURL(im.src)}
+ }
+ files.value='';mode.hidden=!photos.length
+ if(!photos.length)alert('请选择浏览器可读取的图片')
+}
+mode.onclick=()=>{expanded=!expanded;mode.textContent=expanded?'回到树上':'展开相册'}
+function album(t,X,Y){
+ blend+=(Number(expanded)-blend)*.07
+ hits=photos.map((im,i)=>{
+ let u=.24+.66*((i*.618)%1),a=i*2.4+t*.21,z=S(a),b=i*tau/photos.length+t*.09
+ let x=X+L*(.36*u+.025)*C(a),y=Y+L*(u+.05*z),r=L*.093*(1+.22*z)
+ return {im,x:x+(X+w*.36*C(b)-x)*blend,y:y+(h*.46+h*.304*S(b)-y)*blend,w:r+(Math.min(146,w*.19,h*.2,Math.max(52,w*2/photos.length))-r)*blend,z}
+ }).sort((a,b)=>a.z-b.z)
+ c.save();c.globalCompositeOperation='source-over'
+ for(let o of hits){
+ let {im,x,y,w:r,z}=o,m=Math.min(im.width,im.height)
+ c.save();c.translate(x,y);c.rotate(.13*z);c.globalAlpha=.65+.35*blend+.35*(1-blend)*z;c.fillStyle='#fff5ff';c.shadowColor='#df91ff';c.shadowBlur=13;c.fillRect(-r*.5,-r*.61,r,r*1.22);c.shadowBlur=0
+ c.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,-r*.44,-r*.55,r*.88,r*.88);c.restore()
+ }c.restore()
+}
+function flare(x,y,r){
+ dot(x,y,r*3,2,.36);c.save();c.translate(x,y);c.fillStyle='#fffaff'
+ for(let i=0;i<4;i++){c.rotate(Math.PI/4);let a=i%2?r:r*.4;c.globalAlpha=i%2?.9:.55;c.beginPath();c.moveTo(-a,0);c.lineTo(0,-a*.075);c.lineTo(a,0);c.lineTo(0,a*.075);c.fill()}c.restore()
+}
+function draw(ms){
+ let t=ms/1000,X=w/2,Y=h*.48-L*.5+(w<=h?.036*h:0),s=Math.min(1.45,L/445),pulse=held?0:Math.exp(-((t-start-2.55)**2)*6)
+ c.clearRect(0,0,w,h);c.globalCompositeOperation='lighter';c.globalAlpha=.86
+ c.drawImage(galaxy,w*(-.2+.14*S(t*.085)),h*(-.25+.1*C(t*.12)))
+ for(let [x,y,z] of snow)dot(x*w+12*S(t+x*99),(y*h+t*(4+13*z))%h,1+5*z,4,.3+.23*S(t+z*60))
+ let comet=(t%8)/2
+ if(comet<1)for(let j=0;j<88;j++){let p=comet-j*.003;dot(w*(.06+.82*p),h*(.03+.45*p),7-j*.06,4,(1-j/88)*S(Math.PI*comet))}
+ c.save();c.translate(X,Y+L*1.08);c.scale(1,.17);dot(0,0,L*1.32,2,.34)
+ for(let r of [.42,.57]){c.strokeStyle='#ce94ff';c.globalAlpha=.43;c.lineWidth=1.6;c.beginPath();c.arc(0,0,L*r,0,tau);c.stroke()}c.restore()
+ for(let i=0;i<950;i++){let a=i*2.4+t*.14,r=(i%2?.42:.57)+(i%9)*.001;dot(X+L*r*C(a),Y+L*(1.08+.17*r*S(a)),3+i%5,i%6?0:2,.23)}
+ c.fillStyle='#6920ba'
+ for(let [u,a,r,k,q,f] of tree){
+ let p=a+t*.21,z=S(p)*r,x=X+C(p)*r*L,y=Y+(u+z*.15)*L,v=.58+.27*S(t*2+f*9)+z*.6
+ if(k==1){c.globalAlpha=.52*v;let size=(.65+q*1.55)*s;c.fillRect(x,y,size,size)}
+ else dot(x,y,(k==3?16:k==4?10:k==2?6:6)*(.55+q)*s,k,v*(k==0?.68:.84))
+ }
+ for(let i=0;i<1800;i++){
+ let u=Math.sqrt((i*.61803+t*.029)%1),a=i*7.35+t*.28,r=(.38*u+.22*(i%31)/31)*L
+ let x=X+r*C(a),y=Y+u*L+S(a)*r*.14,v=.48+.42*S(i+t*2)
+ dot(x,y,2+(i%5),i%3?2:4,v)
+ if(i%54==0)flare(x,y,(5+8*v)*s)
+ }
+ for(let i=0;i<12;i++){
+ let a=i*tau/12+t*.21,b=L*(.037+.023*(i%3)/2),x=X+L*.276*C(a),y=Y+L*(1.026+.047*S(a))
+ c.save();c.globalCompositeOperation='source-over';c.translate(x,y);c.globalAlpha=.96;c.fillStyle=['#7623a9','#cf7bc9','#49227e'][i%3];c.fillRect(-b/2,-b,b,b);c.fillStyle='#ffe2bb';c.fillRect(-b*.07,-b,b*.14,b);c.fillRect(-b*.55,-b,b*1.1,b*.12);c.restore();dot(x,y-b,b*.8,4,.72)
+ }
+ spell(t,X,Y)
+ dot(X,Y,(74+8*S(t*2)+pulse*110)*s,2,.86)
+ flare(X,Y,L*(.089+.038*pulse))
+ c.save();c.translate(X,Y);c.scale(1,.016);dot(0,0,L*.68,2,.6);c.restore()
+ album(t,X,Y)
+ requestAnimationFrame(draw)}
+requestAnimationFrame(draw)
+</script></html>
